@@ -1,7 +1,7 @@
 use crate::hashing::hash_file;
 use crate::models::{HashAlgorithm, MatchResult, ScanStats};
 use crate::signatures::signature_key;
-use anyhow::Result;
+use anyhow::{bail, Result};
 use std::collections::HashMap;
 use std::path::Path;
 use walkdir::{DirEntry, WalkDir};
@@ -95,11 +95,7 @@ pub fn scan_path(
             }
         }
     } else {
-        stats.errors += 1;
-
-        if !json {
-            eprintln!("Path does not exist: {}", path.display());
-        }
+        bail!("Path does not exist: {}", path.display());
     }
 
     Ok(())
