@@ -113,3 +113,61 @@ pub fn print_text_summary(stats: &ScanStats) {
     println!("Matches found: {}", stats.matches_found);
     println!("Errors: {}", stats.errors);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::env;
+    use std::fs;
+    use std::process;
+
+    const SHA256_OF_TEST: &str = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
+
+    fn scan(path: &Path, signatures: &HashMap<String, String>) -> Result<ScanStats> {
+        let mut stats = ScanStats {
+            algorithm: "sha256".to_string(),
+            files_scanned: 0,
+            matches_found: 0,
+            errors: 0,
+            matches: Vec::new(),
+        };
+        scan_path(
+            path,
+            signatures,
+            &mut stats,
+            true,
+            true,
+            HashAlgorithm::Sha256,
+        )?;
+        Ok(stats)
+    }
+
+    #[test]
+    fn test_scan_missing_path_is_an_error() {
+        let path = env::temp_dir().join("file_hash_scanner_no_such_path");
+
+        assert!(scan(&path, &HashMap::new()).is_err());
+    }
+
+    #[test]
+    fn test_scan_folder_finds_matches_and_skips_target() {
+        let root = env::temp_dir().join(format!("file_hash_scanner_{}", process::id()));
+        fs::create_dir_all(root.join("nested")).unwrap();
+        fs::create_dir_all(root.join("target")).unwrap();
+        fs::write(root.join("nested").join("bad.txt"), "test").unwrap();
+        fs::write(root.join("good.txt"), "something else").unwrap();
+        fs::write(root.join("target").join("skipped.txt"), "test").unwrap();
+
+        let signatures = HashMap::from([(
+            signature_key("sha256", SHA256_OF_TEST),
+            "test-signature".to_string(),
+        )]);
+        let stats = scan(&root, &signatures).unwrap();
+
+        assert_eq!(stats.files_scanned, 2);
+        assert_eq!(stats.matches_found, 1);
+        assert_eq!(stats.matches[0].signature, "test-signature");
+
+        fs::remove_dir_all(root).unwrap();
+    }
+}

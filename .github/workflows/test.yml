@@ -1,0 +1,23 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  cargo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --locked
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Try the commands from the README
+        run: |
+          cargo run -q --locked -- hash test.txt
+          cargo run -q --locked -- scan test.txt
+          cargo run -q --locked -- scan src --quiet
+          cargo run -q --locked -- scan test.txt --json
