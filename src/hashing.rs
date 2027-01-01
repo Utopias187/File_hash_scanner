@@ -2,9 +2,11 @@ use crate::models::HashAlgorithm;
 use anyhow::{bail, Result};
 use md5::Md5;
 use sha1::Sha1;
+use sha2::digest::Output;
 use sha2::{Digest, Sha256};
+use std::fmt::LowerHex;
 use std::fs::File;
-use std::io::{BufReader, Read};
+use std::io;
 use std::path::Path;
 
 pub fn hash_file(path: &Path, algorithm: HashAlgorithm) -> Result<String> {
@@ -12,59 +14,21 @@ pub fn hash_file(path: &Path, algorithm: HashAlgorithm) -> Result<String> {
         bail!("Path is not a file: {}", path.display());
     }
 
-    let file = File::open(path)?;
-    let mut reader = BufReader::new(file);
-    let mut buffer = [0u8; 8192];
-
     match algorithm {
-        HashAlgorithm::Sha256 => {
-            let mut hasher = Sha256::new();
-
-            loop {
-                let bytes_read = reader.read(&mut buffer)?;
-
-                if bytes_read == 0 {
-                    break;
-                }
-
-                hasher.update(&buffer[..bytes_read]);
-            }
-
-            Ok(format!("{:x}", hasher.finalize()))
-        }
-
-        HashAlgorithm::Sha1 => {
-            let mut hasher = Sha1::new();
-
-            loop {
-                let bytes_read = reader.read(&mut buffer)?;
-
-                if bytes_read == 0 {
-                    break;
-                }
-
-                hasher.update(&buffer[..bytes_read]);
-            }
-
-            Ok(format!("{:x}", hasher.finalize()))
-        }
-
-        HashAlgorithm::Md5 => {
-            let mut hasher = Md5::new();
-
-            loop {
-                let bytes_read = reader.read(&mut buffer)?;
-
-                if bytes_read == 0 {
-                    break;
-                }
-
-                hasher.update(&buffer[..bytes_read]);
-            }
-
-            Ok(format!("{:x}", hasher.finalize()))
-        }
+        HashAlgorithm::Sha256 => digest_file::<Sha256>(path),
+        HashAlgorithm::Sha1 => digest_file::<Sha1>(path),
+        HashAlgorithm::Md5 => digest_file::<Md5>(path),
     }
+}
+
+fn digest_file<D>(path: &Path) -> Result<String>
+where
+    D: Digest + io::Write,
+    Output<D>: LowerHex,
+{
+    let mut hasher = D::new();
+    io::copy(&mut File::open(path)?, &mut hasher)?;
+    Ok(format!("{:x}", hasher.finalize()))
 }
 
 #[cfg(test)]
